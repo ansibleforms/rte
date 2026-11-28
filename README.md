@@ -9,9 +9,11 @@ Each one is published on `ghcr.io/ansibleforms` with every AnsibleForms release,
 
 | Image | What it holds |
 |---|---|
-| `ansibleforms-rte-base` | node and the AnsibleForms server as an RTE (`AF_ROLE=rte`), git and ssh: no python, no ansible |
-| `ansibleforms-rte-core` | the base, plus python, ansible-core and the libraries most playbooks expect: the one to build on |
-| `ansibleforms-rte-full` | the core, plus the ansible package, the common collections and libraries: ready to run |
+| `ansibleforms-rte-base` | Node.js, the RTE server, git and ssh |
+| `ansibleforms-rte-core` | base + python and ansible-core: to build on |
+| `ansibleforms-rte-full` | core + common collections: ready to run |
+
+Pull the one ready to run:
 
 ```bash
 docker pull ghcr.io/ansibleforms/ansibleforms-rte-full:7
