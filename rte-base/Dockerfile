@@ -3,8 +3,8 @@
 # it runs no playbook by itself : it is the base for an RTE with the python and the ansible you
 # choose (examples/Dockerfile.own-ansible).
 #
-# Built with the app as a second build context, named app (CONTRIBUTING.md) : its server/ and
-# scripts/generate-build-info.sh come from there.
+# Built with the app as a second build context, named app (CONTRIBUTING.md) : its server/ comes
+# from there.
 #
 #   ansibleforms-rte-base     this image
 #     └ ansibleforms-rte-core      + python, ansible-core and the essentials (rte-core)
@@ -22,8 +22,8 @@ WORKDIR /app/server
 COPY --from=app server/package*.json ./
 RUN npm ci --omit=dev
 COPY --from=app server .
-COPY --from=app scripts/generate-build-info.sh /tmp/generate-build-info.sh
-RUN chmod +x /tmp/generate-build-info.sh && /tmp/generate-build-info.sh . "$GIT_SHA" "$BUILD_TIME" "$VERSION"
+# the build the server reports (/api/v2/version, the health page) ; an empty version : package.json's
+RUN printf '{"version": "%s", "gitSha": "%s", "dirty": false, "buildTime": "%s"}\n' "$VERSION" "$GIT_SHA" "$BUILD_TIME" > build-info.json
 # no web interface in an RTE
 RUN rm -f .env.* && rm -rf ./views
 
