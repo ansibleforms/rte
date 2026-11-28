@@ -1,0 +1,3 @@
+# the app, checked out beside this repository to build the images (CONTRIBUTING.md)
+/app/
+.env
