@@ -1,0 +1,185 @@
+name: CI
+
+# Builds the three images without publishing them, against the app's main, and runs a
+# playbook on them, so "do the images still assemble and work" is answered at review time.
+# Built on amd64 and on arm64, each on a runner of its own, as publish.yml does. The app is
+# checked out into app/ and passed as the second build context, named app (CONTRIBUTING.md).
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      # one architecture failing still lets the other one report
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # a registry for this job only : the layers build on one another through it
+    services:
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The app
+        uses: actions/checkout@v7
+        with:
+          repository: ansibleforms/ansibleforms
+          ref: main
+          path: app
+
+      - uses: docker/setup-buildx-action@v4
+        with:
+          # the builder reaches the job's registry on localhost
+          driver-opts: network=host
+
+      # Each layer is pushed to the job's registry and the next one builds on it by digest,
+      # as publish.yml does on ghcr
+      - name: Build the base
+        id: rte_base
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: rte-base/Dockerfile
+          build-contexts: app=app
+          push: true
+          tags: localhost:5000/ansibleforms-rte-base:ci
+          build-args: |
+            GIT_SHA=ci
+          cache-from: type=gha,scope=rte-base-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=rte-base-${{ matrix.arch }}
+
+      - name: Build the core
+        id: rte
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: rte-core/Dockerfile
+          build-contexts: app=app
+          push: true
+          tags: localhost:5000/ansibleforms-rte-core:ci
+          build-args: |
+            BASE_IMAGE=localhost:5000/ansibleforms-rte-base@${{ steps.rte_base.outputs.digest }}
+          cache-from: type=gha,scope=rte-core-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=rte-core-${{ matrix.arch }}
+
+      - name: Build the full
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: rte-full/Dockerfile
+          build-contexts: app=app
+          push: true
+          tags: localhost:5000/ansibleforms-rte-full:ci
+          build-args: |
+            BASE_IMAGE=localhost:5000/ansibleforms-rte-core@${{ steps.rte.outputs.digest }}
+          cache-from: type=gha,scope=rte-full-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=rte-full-${{ matrix.arch }}
+
+      # An image that builds can still run nothing : a python ansible does not support, a
+      # library without a wheel, a collection that fails to load. Run a playbook on both
+      # runnable layers, and on -full a collection module, the libraries 6.5 playbooks use and
+      # ytt (a binary per architecture : the wrong one does not even start).
+      - name: Smoke test the images
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          cat > smoke/core.yml <<'YAML'
+          - hosts: localhost
+            gather_facts: false
+            tasks:
+              - ansible.builtin.assert:
+                  that: "({'a': 1} | ansible.builtin.dict2items | map(attribute='key') | list) == ['a']"
+          YAML
+          cat > smoke/full.yml <<'YAML'
+          - hosts: localhost
+            gather_facts: false
+            tasks:
+              - community.general.read_csv:
+                  path: /etc/passwd
+                  delimiter: ':'
+                  fieldnames: [user, x, uid]
+                register: rows
+              - ansible.builtin.assert:
+                  that: rows.list | length > 0
+          YAML
+          for layer in core full; do
+            image="localhost:5000/ansibleforms-rte-$layer:ci"
+            docker pull -q "$image"
+            echo "::group::rte-$layer"
+            docker run --rm --entrypoint sh -v "$PWD/smoke:/smoke:ro" "$image" -c \
+              'python --version && ansible --version | head -1 && ansible-playbook /smoke/core.yml'
+            echo "::endgroup::"
+          done
+          docker run --rm --entrypoint sh -v "$PWD/smoke:/smoke:ro" localhost:5000/ansibleforms-rte-full:ci -c '
+            ansible-playbook /smoke/full.yml &&
+            for c in netapp.ontap netapp.elementsw netapp.um_info netapp.storagegrid amazon.aws community.general community.mysql; do
+              ansible-galaxy collection list "$c" >/dev/null 2>&1 || { echo "missing collection $c"; exit 1; }
+            done &&
+            python -c "import pandas, pyVmomi, boto3, netapp_ontap, netapp_lib, solidfire, hvac, lxml, openpyxl, pymysql, bs4, yaml" &&
+            ytt version &&
+            echo "rte-full : playbook, collections and libraries ok"'
+
+  # The Designer's RTE builder (the app's server/src/lib/rteDockerfile.js) writes Dockerfiles
+  # with the uv and the python rte-core is built with. A warning, not a failure : a Dependabot
+  # pin moved here waits for the app to follow, and the app's next change brings them together.
+  builder:
+    name: The app's RTE builder
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The app
+        uses: actions/checkout@v7
+        with:
+          repository: ansibleforms/ansibleforms
+          ref: main
+          path: app
+          sparse-checkout: server/src/lib/rteDockerfile.js
+      - name: The same uv and python as rte-core
+        run: |
+          set -euo pipefail
+          js=app/server/src/lib/rteDockerfile.js
+          uv_app="$(sed -nE 's/^export const UV_IMAGE = "(.*)";$/\1/p' "$js")"
+          uv_here="$(sed -nE 's/^FROM (ghcr\.io\/astral-sh\/uv:[^ ]+) AS uv$/\1/p' rte-core/Dockerfile)"
+          py_app="$(sed -nE 's/^export const CORE_PYTHON = "(.*)";$/\1/p' "$js")"
+          py_here="$(sed -nE 's/^ARG PYTHON_VERSION=([0-9]+\.[0-9]+).*$/\1/p' rte-core/Dockerfile)"
+          echo "uv : app $uv_app, rte-core $uv_here"
+          echo "python : app $py_app, rte-core $py_here"
+          [ -n "$uv_app" ] && [ -n "$py_app" ] || { echo "::error::UV_IMAGE or CORE_PYTHON not found in $js"; exit 1; }
+          [ "$uv_app" = "$uv_here" ] || echo "::warning::The app's UV_IMAGE ($uv_app) is not rte-core's uv ($uv_here): move it in server/src/lib/rteDockerfile.js."
+          [ "$py_app" = "$py_here" ] || echo "::warning::The app's CORE_PYTHON ($py_app) is not rte-core's python ($py_here): move it in server/src/lib/rteDockerfile.js."
+
+  # The one check a ruleset requires : every job above passed
+  passed:
+    name: CI passed
+    if: always()
+    needs: [build, builder]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || { echo "::error::A CI job ended with '$result'."; exit 1; }
+          done
