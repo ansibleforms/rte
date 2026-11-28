@@ -1,0 +1,76 @@
+name: Refresh images
+
+# Rebuilds the images of the latest AnsibleForms release every week and pushes them again under
+# their own tags (x.y.z, x.y, x and latest). A release's images are otherwise frozen on the day
+# they were published : this gives them Debian's security fixes (the Dockerfiles run apt-get
+# upgrade) and gives ansibleforms-rte-full the newest collections, between releases.
+#
+# It builds the app at its release tag and this repository at its release of the same version,
+# so the code, the pip pins and the base image digests stay those of the release. A version
+# released before this repository existed has no release here and builds from main. Dependabot
+# keeps moving the pins on main ; they reach the images with the next release.
+#
+# Only the highest final release, and only from 7 on. No layer cache, and latest-rc is left
+# alone (publish.yml, refresh: true).
+#
+#   Actions -> Refresh images -> Run workflow     to refresh now
+
+on:
+  schedule:
+    # Mondays 05:23 UTC, as the app's controller image is refreshed
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one refresh at a time ; a release publishing the same version waits in publish.yml's group
+concurrency:
+  group: refresh-images
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Latest release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.latest.outputs.tag }}
+      rte_ref: ${{ steps.latest.outputs.rte_ref }}
+    steps:
+      # ─── the app's highest final release tag, e.g. 7.9.0 ; pre-releases and rcs left out ───
+      - name: Find the latest release
+        id: latest
+        run: |
+          set -euo pipefail
+          tag=$(git ls-remote --tags --refs "https://github.com/ansibleforms/ansibleforms.git" \
+            | sed 's#.*refs/tags/##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ -z "$tag" ]; then
+            echo "::error::no release tag found"
+            exit 1
+          fi
+          if [ "${tag%%.*}" -lt 7 ]; then
+            echo "::error::the latest release is $tag : only 7 and later are refreshed"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$tag" >/dev/null; then
+            rte_ref="$tag"
+          else
+            rte_ref="main"
+          fi
+          { echo "tag=$tag"; echo "rte_ref=$rte_ref"; } >> "$GITHUB_OUTPUT"
+          echo "Refreshing $tag, with this repository at $rte_ref"
+
+  publish:
+    name: Publish
+    needs: release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.release.outputs.tag }}
+      ref: ${{ needs.release.outputs.tag }}
+      rte_ref: ${{ needs.release.outputs.rte_ref }}
+      channel: release
+      refresh: true
+    secrets: inherit

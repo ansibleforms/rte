@@ -1,0 +1,64 @@
+name: Release candidate
+
+# Publishes the RTE images of an AnsibleForms release candidate. The app's Release candidate
+# workflow sends an app-rc repository_dispatch here with the candidate's version and commit,
+# once its own image is out ; "Run workflow" does the same by hand.
+#
+#   <next version>-rc.<pr number>.<run number>   e.g. 7.9.0-rc.512.7
+#   latest-rc                                    always the most recent candidate
+#
+# Built from this repository's main : a candidate tests the app's change on today's images.
+
+on:
+  repository_dispatch:
+    types: [app-rc]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The candidate version, e.g. 7.9.0-rc.512.7'
+        type: string
+        required: true
+      ref:
+        description: "The app's commit to build"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    name: The candidate
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      ref: ${{ steps.v.outputs.ref }}
+    steps:
+      - name: Read and check it
+        id: v
+        env:
+          VERSION: ${{ github.event.client_payload.version || inputs.version }}
+          REF: ${{ github.event.client_payload.ref || inputs.ref }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$VERSION' is not a release candidate version (x.y.z-rc.n.m)."; exit 1
+          fi
+          if ! [[ "$REF" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::'$REF' is not a commit."; exit 1
+          fi
+          { echo "version=$VERSION"; echo "ref=$REF"; } >> "$GITHUB_OUTPUT"
+          echo "Release candidate $VERSION of the app's $REF"
+
+  publish:
+    name: Publish
+    needs: candidate
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.candidate.outputs.version }}
+      ref: ${{ needs.candidate.outputs.ref }}
+      channel: rc
+    secrets: inherit

@@ -1,0 +1,77 @@
+name: Release
+
+# Releases this repository at the version of the changelog's newest entry, once CI is green on a
+# push to main and when that version has no release yet : the commit Follow app release merged.
+# The images of that version are published already (app-release.yml) : this records which
+# Dockerfiles, requirements and collections they were built from, and the weekly refresh
+# rebuilds a release from that tag. A change merged between two app releases waits under
+# Unreleased and goes out with the next one.
+#
+# The release is created with a token of the ansibleforms-release GitHub App, so it is
+# ansibleforms[bot]'s, as the app's.
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Read the version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CHANGELOG.md | head -1)"
+          if [ -z "$version" ]; then
+            echo "No AnsibleForms release followed yet: nothing to release."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if gh release view "$version" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$version is released already."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/create-github-app-token@v3
+        id: app
+        if: steps.v.outputs.skip != 'true'
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Create the release
+        if: steps.v.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          awk -v v="## $VERSION" '$0==v{on=1;next} /^## /{if(on)exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "The RTE images of AnsibleForms $VERSION." > notes.md
+          {
+            echo ""
+            echo '```'
+            for image in rte-base rte-core rte-full; do echo "ghcr.io/ansibleforms/ansibleforms-$image:$VERSION"; done
+            echo '```'
+          } >> notes.md
+          gh release create "$VERSION" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "$VERSION" --notes-file notes.md

@@ -1,0 +1,352 @@
+name: Publish
+
+# Builds and pushes the three RTE images, all with the same tags : ansibleforms-rte-base,
+# ansibleforms-rte-core and ansibleforms-rte-full (rte-*/), from one commit of the app, checked
+# out into app/ as the second build context (CONTRIBUTING.md). Called by app-release.yml for
+# a release, by app-rc.yml for a release candidate and by refresh.yml every week. "Run
+# workflow" publishes by hand, for when a push failed half way. The tags are the app's, and
+# the list in installation.md (Image tags) of ansibleforms/website :
+#   release 6.5.3     -> 6.5.3, 6.5, 6 and latest - each only while it is the highest of
+#                        its kind, so a patch on an older line never moves them backwards ;
+#                        a release that takes latest takes latest-rc too, so a test server
+#                        on latest-rc is never behind latest
+#   rc 6.5.3-rc.551.1 -> 6.5.3-rc.551.1 and latest-rc
+#
+# Every image is multi-arch : linux/amd64 and linux/arm64 under the same tags. Each
+# architecture is built on a runner of its own (ubuntu-latest and ubuntu-24.04-arm, no
+# emulation) and pushed by digest only, without a tag. Once both have built the three images,
+# the merge job writes one manifest list per image under every tag. So a tag never moves to a
+# half-built set : when a build fails on either architecture, no tag moves at all.
+#
+#   prepare (the commits) -> build amd64 + build arm64 (in parallel) -> merge (tags)
+#
+# Which moving tags (latest, x, x.y) a version gets is decided in merge, right before they are
+# written, from the app's release tags as they are then : not in prepare, an hour of builds
+# earlier. A weekly refresh of 7.6.0 that is still building when 7.6.1 is released would
+# otherwise point latest, 7 and 7.6 back to 7.6.0 when it finishes, until the next week.
+#
+# Pushing to the ansibleforms-rte-* packages takes their Actions access : each package's
+# settings give this repository the Write role.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'The version the images are tagged with and report'
+        type: string
+        required: true
+      ref:
+        description: "The app's commit, branch or tag to build"
+        type: string
+        required: true
+      rte_ref:
+        description: "This repository's commit, branch or tag to build (default : the one that runs)"
+        type: string
+        default: ''
+      channel:
+        description: 'release (x.y.z + latest) or rc (x.y.z-rc.n + latest-rc)'
+        type: string
+        required: true
+      refresh:
+        description: 'A weekly rebuild of a published release (refresh.yml) : no layer cache, latest-rc left alone'
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version, e.g. 7.9.0 (a release) or 7.9.0-rc.12.1 (a candidate)'
+        type: string
+        required: true
+      ref:
+        description: "The app's commit, branch or tag to build (a release : its tag)"
+        type: string
+        required: true
+      channel:
+        description: 'release or rc'
+        type: choice
+        options: [release, rc]
+        default: release
+
+permissions:
+  contents: read
+  packages: write   # GHCR, through the automatic GITHUB_TOKEN : the packages grant this repository Write
+
+# one publish per version at a time ; a newer rc run for the same version waits. For the
+# whole workflow, not one job : the builds and the merge of two runs never interleave
+concurrency:
+  group: publish-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  REF: ${{ inputs.ref }}
+  CHANNEL: ${{ inputs.channel }}
+  REFRESH: ${{ inputs.refresh == true }}
+  GHCR: ghcr.io/ansibleforms/ansibleforms
+  APP_REPO: ansibleforms/ansibleforms
+
+jobs:
+  # ─── what to build, worked out once for both architectures ───
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-latest
+    outputs:
+      build_time: ${{ steps.v.outputs.build_time }}
+      sha: ${{ steps.v.outputs.sha }}
+      sha_short: ${{ steps.v.outputs.sha_short }}
+      rte_sha: ${{ steps.v.outputs.rte_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.rte_ref || github.sha }}
+
+      - name: The app
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.APP_REPO }}
+          ref: ${{ env.REF }}
+          path: app
+
+      # The build time and the commits are read here, once : both architectures bake the same
+      # values into build-info.json, and build from the same commits even if REF is a branch
+      # that moves while the run is going
+      - name: Read the build facts
+        id: v
+        run: |
+          case "$CHANNEL" in release|rc) ;; *) echo "::error::unknown channel '$CHANNEL'"; exit 1 ;; esac
+          {
+            echo "build_time=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo "sha=$(git -C app rev-parse HEAD)"
+            # short, not the full sha : the app's scripts/generate-build-info.sh writes GIT_SHA
+            # verbatim into build-info.json and the About dialog has always shown the short form
+            echo "sha_short=$(git -C app rev-parse --short=7 HEAD)"
+            echo "rte_sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Publishing $VERSION ($CHANNEL) from the app's $(git -C app rev-parse HEAD) and $(git rev-parse HEAD) here"
+
+      # A release must be built from an app commit whose manifest names that release, or the
+      # image, the tag and a local build of the tag would describe different versions.
+      - name: Check the manifest matches the release
+        if: env.CHANNEL == 'release'
+        run: |
+          manifest=$(jq -r .version app/server/package.json)
+          if [ "$manifest" != "$VERSION" ]; then
+            echo "::error::the app's server/package.json says '$manifest' at $REF, not '$VERSION'"
+            exit 1
+          fi
+          echo "manifest and release agree on $VERSION"
+
+  # ─── the three images for one architecture, on a runner of that architecture ───
+  # Pushed by digest only : no tag moves here. The digests go to the merge job as an artifact.
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      # one architecture failing is enough to publish nothing : the other one stops too
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.rte_sha }}
+
+      - name: The app
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.APP_REPO }}
+          ref: ${{ needs.prepare.outputs.sha }}
+          path: app
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # VERSION is baked into build-info.json, which the RTE reports as its version : that is
+      # how a release candidate shows its own. Each layer FROM the one before, by the digest
+      # this job just pushed : never a stale layer under a new one, and always the layer of
+      # the same architecture. The layer cache has a scope per architecture, or the two
+      # runners would overwrite it.
+      - name: Build and push the base
+        id: rte_base
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: rte-base/Dockerfile
+          build-contexts: app=app
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.GHCR }}-rte-base,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            GIT_SHA=${{ needs.prepare.outputs.sha_short }}
+            BUILD_TIME=${{ needs.prepare.outputs.build_time }}
+            VERSION=${{ env.VERSION }}
+          cache-from: type=gha,scope=rte-base-${{ matrix.arch }}
+          # a refresh builds every layer again : the apt packages and collections are the point
+          no-cache: ${{ inputs.refresh == true }}
+          cache-to: type=gha,mode=max,scope=rte-base-${{ matrix.arch }}
+
+      - name: Build and push the core
+        id: rte
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: rte-core/Dockerfile
+          build-contexts: app=app
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.GHCR }}-rte-core,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            BASE_IMAGE=${{ env.GHCR }}-rte-base@${{ steps.rte_base.outputs.digest }}
+            VERSION=${{ env.VERSION }}
+          cache-from: type=gha,scope=rte-core-${{ matrix.arch }}
+          no-cache: ${{ inputs.refresh == true }}
+          cache-to: type=gha,mode=max,scope=rte-core-${{ matrix.arch }}
+
+      - name: Build and push the full
+        id: rte_full
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: rte-full/Dockerfile
+          build-contexts: app=app
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.GHCR }}-rte-full,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            BASE_IMAGE=${{ env.GHCR }}-rte-core@${{ steps.rte.outputs.digest }}
+            VERSION=${{ env.VERSION }}
+          cache-from: type=gha,scope=rte-full-${{ matrix.arch }}
+          no-cache: ${{ inputs.refresh == true }}
+          cache-to: type=gha,mode=max,scope=rte-full-${{ matrix.arch }}
+
+      # one file per image, named after it, holding the digest of this architecture
+      - name: Keep the digests
+        env:
+          RTE_BASE: ${{ steps.rte_base.outputs.digest }}
+          RTE_CORE: ${{ steps.rte.outputs.digest }}
+          RTE_FULL: ${{ steps.rte_full.outputs.digest }}
+        run: |
+          mkdir -p digests
+          echo "$RTE_BASE" > digests/rte-base
+          echo "$RTE_CORE" > digests/rte-core
+          echo "$RTE_FULL" > digests/rte-full
+          head digests/*
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          # a re-run of a failed job uploads again under the same name
+          overwrite: true
+          retention-days: 1
+
+  # ─── the tags : one manifest list per image, naming the amd64 and the arm64 image ───
+  merge:
+    name: Tag the images
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ needs.prepare.outputs.sha }}
+    steps:
+      # each artifact in a folder of its own : digests/digests-amd64/rte-base, ...
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: digests-*
+          path: digests
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Worked out here and not in prepare : the app's release tags are read again right
+      # before the moving tags are written, so only the version that is the highest now takes
+      # them. The app's git tag of a release exists before its publish starts, so a refresh of
+      # an older version that ends after it has started never takes latest, x or x.y back.
+      # The exact version tag is always written.
+      - name: Work out the tags
+        run: |
+          major="${VERSION%%.*}"
+          minor="$major.$(echo "$VERSION" | cut -d. -f2)"
+
+          # the app's final release tags, e.g. 6.5.2 ; pre-releases and rcs left out. A failed
+          # read stops the step : with no tags at all, any version would look like the highest one
+          remote=$(git ls-remote --tags --refs "https://github.com/${APP_REPO}.git")
+          finals=$(echo "$remote" | sed 's#.*refs/tags/##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)
+          highest() { { echo "$finals"; echo "$VERSION"; } | grep -E "^$1" | sort -V | tail -1; }
+
+          if [ "$CHANNEL" = "rc" ]; then
+            names="$VERSION latest-rc"
+          elif [[ "$VERSION" == *-* ]]; then
+            names="$VERSION"   # a pre-release version : no moving tag at all
+          else
+            names="$VERSION"
+            [ "$(highest "$minor\.")" = "$VERSION" ] && names="$names $minor"
+            [ "$(highest "$major\.")" = "$VERSION" ] && names="$names $major"
+            # a refresh rebuilds a release that is already out : latest-rc may name a newer
+            # candidate by now, and stays where it is
+            if [ "$(highest "")" = "$VERSION" ]; then
+              names="$names latest"
+              [ "$REFRESH" = "true" ] || names="$names latest-rc"
+            fi
+          fi
+
+          for image in rte-base rte-core rte-full; do
+            list=""
+            for n in $names; do
+              list="$list,$GHCR-$image:$n"
+            done
+            list="${list#,}"
+            name="${image//-/_}"
+            echo "${name^^}_TAGS=$list" >> "$GITHUB_ENV"
+            echo "$list" | tr ',' '\n'
+          done
+
+      # imagetools copies nothing : the manifest list points at the images the build jobs
+      # pushed, in the same repository. Every tag of an image gets the same list.
+      - name: Create the manifest lists
+        run: |
+          set -euo pipefail
+          # $1 the repository, $2 its tags (comma separated), $3 the digest file
+          tag() {
+            args=()
+            for t in ${2//,/ }; do args+=(-t "$t"); done
+            docker buildx imagetools create "${args[@]}" \
+              "$1@$(cat "digests/digests-amd64/$3")" \
+              "$1@$(cat "digests/digests-arm64/$3")"
+            echo "::group::${2%%,*}"
+            docker buildx imagetools inspect "${2%%,*}"
+            echo "::endgroup::"
+          }
+          tag "$GHCR-rte-base" "$RTE_BASE_TAGS" rte-base
+          tag "$GHCR-rte-core" "$RTE_CORE_TAGS" rte-core
+          tag "$GHCR-rte-full" "$RTE_FULL_TAGS" rte-full
+
+      - name: Summary
+        run: |
+          {
+            echo "### Published $VERSION ($CHANNEL$([ "$REFRESH" = "true" ] && echo ", refresh"))"
+            echo ""
+            echo "linux/amd64 and linux/arm64, under every tag :"
+            echo ""
+            echo '```'
+            echo "$RTE_BASE_TAGS" | tr ',' '\n'
+            echo "$RTE_CORE_TAGS" | tr ',' '\n'
+            echo "$RTE_FULL_TAGS" | tr ',' '\n'
+            echo '```'
+            echo ""
+            echo "from the app's \`$SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
