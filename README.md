@@ -30,6 +30,16 @@ docker pull ghcr.io/ansibleforms/ansibleforms-rte-full:7
 - **Never root:** the RTE and its playbooks run as `node` (uid 1000)
 - **Examples:** Dockerfiles for an RTE of your own, with your collections and libraries
 
+## How it works
+
+The images are layers that build on each other, and a job runs in the image its runner is set to use:
+
+- **With the Go runner:** each job runs in a container of the image `RTE_IMAGE` names
+- **With the Node RTE:** the image is the runner itself, and its playbooks run inside it
+- **Built from the app:** rte-base takes the app's server code of a release, from a checkout of it
+- **Published with the app:** an app release builds and publishes its images under the same tags
+- **Your own image:** build on rte-core or rte-full, or define one in the Designer and build it there
+
 ## Documentation
 
 | Where | What |
