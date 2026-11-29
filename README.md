@@ -36,7 +36,7 @@ The images are layers that build on each other, and a job runs in the image its 
 
 - **With the Go runner:** each job runs in a container of the image `RTE_IMAGE` names
 - **With the Node RTE:** the image is the runner itself, and its playbooks run inside it
-- **Built from the app:** rte-base takes the app's server code of a release, from a checkout of it
+- **Built from the controller:** rte-base takes the controller's server code of a release, from its checkout
 - **Published with the app:** an app release builds and publishes its images under the same tags
 - **Your own image:** build on rte-core or rte-full, or define one in the Designer and build it there
 
