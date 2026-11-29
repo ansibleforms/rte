@@ -60,7 +60,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: rte-base/Dockerfile
+          file: base/Dockerfile
           build-contexts: app=app
           push: true
           tags: localhost:5000/ansibleforms-rte-base:ci
@@ -74,7 +74,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: rte-core/Dockerfile
+          file: core/Dockerfile
           build-contexts: app=app
           push: true
           tags: localhost:5000/ansibleforms-rte-core:ci
@@ -87,7 +87,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: rte-full/Dockerfile
+          file: full/Dockerfile
           build-contexts: app=app
           push: true
           tags: localhost:5000/ansibleforms-rte-full:ci
@@ -160,9 +160,9 @@ jobs:
           set -euo pipefail
           js=app/server/src/lib/rteDockerfile.js
           uv_app="$(sed -nE 's/^export const UV_IMAGE = "(.*)";$/\1/p' "$js")"
-          uv_here="$(sed -nE 's/^FROM (ghcr\.io\/astral-sh\/uv:[^ ]+) AS uv$/\1/p' rte-core/Dockerfile)"
+          uv_here="$(sed -nE 's/^FROM (ghcr\.io\/astral-sh\/uv:[^ ]+) AS uv$/\1/p' core/Dockerfile)"
           py_app="$(sed -nE 's/^export const CORE_PYTHON = "(.*)";$/\1/p' "$js")"
-          py_here="$(sed -nE 's/^ARG PYTHON_VERSION=([0-9]+\.[0-9]+).*$/\1/p' rte-core/Dockerfile)"
+          py_here="$(sed -nE 's/^ARG PYTHON_VERSION=([0-9]+\.[0-9]+).*$/\1/p' core/Dockerfile)"
           echo "uv : app $uv_app, rte-core $uv_here"
           echo "python : app $py_app, rte-core $py_here"
           [ -n "$uv_app" ] && [ -n "$py_app" ] || { echo "::error::UV_IMAGE or CORE_PYTHON not found in $js"; exit 1; }

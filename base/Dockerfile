@@ -1,7 +1,7 @@
 # The AnsibleForms RTE, layer 1 of 3 : node and the AnsibleForms server (AF_ROLE=rte), with
 # what the server itself calls - git and ssh - and nothing else. No python and no ansible, so
 # it runs no playbook by itself : it is the base for an RTE with the python and the ansible you
-# choose (examples/Dockerfile.own-ansible).
+# choose.
 #
 # Built with the app as a second build context, named app (CONTRIBUTING.md) : its server/ comes
 # from there.

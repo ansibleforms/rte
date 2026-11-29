@@ -18,10 +18,9 @@ Each image has a folder of its own, and each one builds FROM the one before it.
 
 | Path | Holds |
 |---|---|
-| `rte-base/` | `ansibleforms-rte-base`: node and the AnsibleForms server as an RTE, built from the app's `server/` |
-| `rte-core/` | `ansibleforms-rte-core`: python, ansible-core and `requirements.txt` on the base, with the app's `ansible.cfg` |
-| `rte-full/` | `ansibleforms-rte-full`: the ansible package, `collections.yml` and `requirements.txt` on the core |
-| `examples/` | Dockerfiles of an RTE of your own, built on these images |
+| `base/` | `ansibleforms-rte-base`: node and the AnsibleForms server as an RTE, built from the app's `server/` |
+| `core/` | `ansibleforms-rte-core`: python, ansible-core and `requirements.txt` on the base, with the app's `ansible.cfg` |
+| `full/` | `ansibleforms-rte-full`: the ansible package, `collections.yml` and `requirements.txt` on the core |
 | `.github/workflows/` | CI, the publish, the release that follows the app, its release candidates and the weekly refresh |
 
 ---
@@ -33,9 +32,9 @@ Check the app out beside this repository and build the three layers, each FROM t
 
 ```bash
 git clone https://github.com/ansibleforms/ansibleforms ../ansibleforms
-docker buildx build --build-context app=../ansibleforms -f rte-base/Dockerfile -t rte-base:dev --load .
-docker buildx build --build-context app=../ansibleforms -f rte-core/Dockerfile --build-arg BASE_IMAGE=rte-base:dev -t rte-core:dev --load .
-docker buildx build --build-context app=../ansibleforms -f rte-full/Dockerfile --build-arg BASE_IMAGE=rte-core:dev -t rte-full:dev --load .
+docker buildx build --build-context app=../ansibleforms -f base/Dockerfile -t rte-base:dev --load .
+docker buildx build --build-context app=../ansibleforms -f core/Dockerfile --build-arg BASE_IMAGE=rte-base:dev -t rte-core:dev --load .
+docker buildx build --build-context app=../ansibleforms -f full/Dockerfile --build-arg BASE_IMAGE=rte-core:dev -t rte-full:dev --load .
 docker run --rm --entrypoint ansible rte-full:dev --version
 ```
 
