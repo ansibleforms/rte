@@ -1,4 +1,4 @@
-# AnsibleForms RTE images
+# AnsibleForms RTE Images
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ansibleforms/rte/ci.yml?branch=main&label=CI)](https://github.com/ansibleforms/rte/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
