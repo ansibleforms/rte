@@ -18,9 +18,9 @@ updates:
   - package-ecosystem: docker
     open-pull-requests-limit: 100
     directories:
-      - /rte-base
-      - /rte-core
-      - /rte-full
+      - /base
+      - /core
+      - /full
     schedule:
       interval: daily
     commit-message:
@@ -32,8 +32,8 @@ updates:
   - package-ecosystem: pip
     open-pull-requests-limit: 100
     directories:
-      - /rte-core
-      - /rte-full
+      - /core
+      - /full
     schedule:
       interval: weekly
     commit-message:

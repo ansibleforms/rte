@@ -6,7 +6,7 @@
 #   RUN ansible-galaxy collection install vmware.vmware -p /usr/share/ansible/collections
 #   RUN pip install --no-cache-dir pyvmomi
 #
-# More in examples/. Ready to run, with the collections and libraries most playbooks use :
+# More on ansibleforms.com (rte/images.html). Ready to run, with the collections and libraries most playbooks use :
 # ansibleforms-rte-full (rte-full).
 #
 # BASE_IMAGE : CI passes the base it built in the same run, by digest (ci.yml, publish.yml).
@@ -35,7 +35,7 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
  && chmod -R a+rX /opt/python /venv
 ENV PATH="/venv/bin:$PATH"
 
-COPY rte-core/requirements.txt /tmp/rte-requirements.txt
+COPY core/requirements.txt /tmp/rte-requirements.txt
 RUN pip install --no-cache-dir -r /tmp/rte-requirements.txt && rm /tmp/rte-requirements.txt
 # the app's ansible.cfg (the second build context, app)
 COPY --from=app server/ansible.cfg /etc/ansible/ansible.cfg

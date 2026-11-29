@@ -1,4 +1,4 @@
-# AnsibleForms RTE images
+# AnsibleForms RTE Images
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ansibleforms/rte/ci.yml?branch=main&label=CI)](https://github.com/ansibleforms/rte/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
@@ -28,13 +28,22 @@ docker pull ghcr.io/ansibleforms/ansibleforms-rte-full:7
 - **Release candidates:** an app pull request's test images get RTE images of the same candidate
 - **Pinned:** base images by digest and python packages by version, moved by Dependabot
 - **Never root:** the RTE and its playbooks run as `node` (uid 1000)
-- **Examples:** Dockerfiles for an RTE of your own, with your collections and libraries
+
+## How it works
+
+The images are layers that build on each other, and a job runs in the image its runner is set to use:
+
+- **With the Go runner:** each job runs in a container of the image `RTE_IMAGE` names
+- **With the Node RTE:** the image is the runner itself, and its playbooks run inside it
+- **Built from the controller:** rte-base takes the server code of a controller release
+- **Published with the controller:** each controller release publishes them under its tags
+- **Your own image:** build on rte-core or rte-full, or define one in the Designer and build it there
 
 ## Documentation
 
 | Where | What |
 |---|---|
-| [examples/](examples/README.md) | Building an RTE of your own on these images |
+| [Build your own RTE](https://ansibleforms.com/rte/images.html#build-your-own-rte) | Building an RTE of your own on these images, or in the Designer |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How the images are built, tested and published |
 | [RTE images on ansibleforms.com](https://ansibleforms.com/en/rte/images.html) | The images, their tags and the RTE contract |
 
