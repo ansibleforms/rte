@@ -12,7 +12,7 @@
 #
 # Debian trixie, the current stable ; the python of the RTE layers comes from rte-core
 # (3.14, through uv). Pinned by digest ; Dependabot proposes a new pin as a pull request.
-FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS builder
+FROM node:26-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS builder
 
 ARG GIT_SHA=unknown
 ARG BUILD_TIME=unknown
@@ -27,7 +27,7 @@ RUN printf '{"version": "%s", "gitSha": "%s", "dirty": false, "buildTime": "%s"}
 # no web interface in an RTE
 RUN rm -f .env.* && rm -rf ./views
 
-FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS final
+FROM node:26-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS final
 
 ARG VERSION=
 LABEL org.opencontainers.image.source="https://github.com/ansibleforms/rte" \
