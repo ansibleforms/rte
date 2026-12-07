@@ -40,7 +40,7 @@ docker run --rm --entrypoint ansible rte-full:dev --version
 
 CI does the same on amd64 and arm64 against the app's `main`, runs a playbook on rte-core and rte-full, and checks rte-full's
 collections and libraries. It also checks that the python and ansible-core the Designer's RTE builder writes
-(the app's `server/src/lib/rteDockerfile.js`) are the ones rte-core installs.
+(the app's `server/src/lib/eeDockerfile.js`) are the ones rte-core installs.
 
 ---
 

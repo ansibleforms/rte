@@ -140,7 +140,7 @@ jobs:
             ytt version &&
             echo "rte-full : playbook, collections and libraries ok"'
 
-  # The Designer's RTE builder (the app's server/src/lib/rteDockerfile.js) writes Dockerfiles
+  # The Designer's EE builder (the app's server/src/lib/eeDockerfile.js) writes Dockerfiles
   # with the uv and the python rte-core is built with. A warning, not a failure : a Dependabot
   # pin moved here waits for the app to follow, and the app's next change brings them together.
   builder:
@@ -154,11 +154,11 @@ jobs:
           repository: ansibleforms/ansibleforms
           ref: main
           path: app
-          sparse-checkout: server/src/lib/rteDockerfile.js
+          sparse-checkout: server/src/lib/eeDockerfile.js
       - name: The same uv and python as rte-core
         run: |
           set -euo pipefail
-          js=app/server/src/lib/rteDockerfile.js
+          js=app/server/src/lib/eeDockerfile.js
           uv_app="$(sed -nE 's/^export const UV_IMAGE = "(.*)";$/\1/p' "$js")"
           uv_here="$(sed -nE 's/^FROM (ghcr\.io\/astral-sh\/uv:[^ ]+) AS uv$/\1/p' core/Dockerfile)"
           py_app="$(sed -nE 's/^export const CORE_PYTHON = "(.*)";$/\1/p' "$js")"
@@ -166,8 +166,8 @@ jobs:
           echo "uv : app $uv_app, rte-core $uv_here"
           echo "python : app $py_app, rte-core $py_here"
           [ -n "$uv_app" ] && [ -n "$py_app" ] || { echo "::error::UV_IMAGE or CORE_PYTHON not found in $js"; exit 1; }
-          [ "$uv_app" = "$uv_here" ] || echo "::warning::The app's UV_IMAGE ($uv_app) is not rte-core's uv ($uv_here): move it in server/src/lib/rteDockerfile.js."
-          [ "$py_app" = "$py_here" ] || echo "::warning::The app's CORE_PYTHON ($py_app) is not rte-core's python ($py_here): move it in server/src/lib/rteDockerfile.js."
+          [ "$uv_app" = "$uv_here" ] || echo "::warning::The app's UV_IMAGE ($uv_app) is not rte-core's uv ($uv_here): move it in server/src/lib/eeDockerfile.js."
+          [ "$py_app" = "$py_here" ] || echo "::warning::The app's CORE_PYTHON ($py_app) is not rte-core's python ($py_here): move it in server/src/lib/eeDockerfile.js."
 
   # The one check a ruleset requires : every job above passed
   passed:
