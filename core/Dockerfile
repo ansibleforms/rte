@@ -15,7 +15,7 @@ ARG BASE_IMAGE=ghcr.io/ansibleforms/ansibleforms-rte-base:7
 # uv brings the python : debian trixie packages 3.13 only, and ansible-core 2.21 runs on 3.14.
 # A standalone CPython build (python-build-standalone), pinned like the rest ; Dependabot moves
 # the uv pin, PYTHON_VERSION moves by hand.
-FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
 FROM ${BASE_IMAGE}
 
