@@ -5,6 +5,10 @@ The changes made to the images between two releases wait under Unreleased and go
 
 ## Unreleased
 
+## 7.11.0
+
+The RTE images of [AnsibleForms 7.11.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.11.0).
+
 ## 7.10.0
 
 The RTE images of [AnsibleForms 7.10.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.10.0).
