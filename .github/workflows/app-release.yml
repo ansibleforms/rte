@@ -4,12 +4,23 @@ name: Follow app release
 # version. The app's release workflow sends an app-release repository_dispatch here with the tag,
 # once its own images are out ; "Run workflow" does the same by hand with a version.
 #
-#   version -> publish (the images of the app at that tag, publish.yml) -> follow
+#   version (and its line) -> publish (the images of the app at that tag, publish.yml) -> follow
+#
+# The line is picked from the major of the release and the major of the newest version in
+# CHANGELOG.md on main :
+#   the same major, a newer one, or   -> main (the images of a new major are built from main as
+#   no version on main yet               any other release's)
+#   an older major                    -> release/<major>.x, when that branch exists : the images
+#                                        are built from that line, and the pull request goes to it
+#   an older major, no such branch    -> nothing : a notice says no line of this repository
+#                                        follows it any more, no image is built
 #
 # The images go out at once, so the Helm chart, the installer and the docker setup, which wait
-# for ansibleforms-rte-full of the version, get them within minutes. Then a pull request turns
-# the changelog's Unreleased section into the version's entry, with auto-merge on : once its CI
-# is green it merges, and release.yml creates the release <version> on that commit.
+# for ansibleforms-rte-full of the version, get them within minutes. Their moving tags (latest,
+# x, x.y) are publish.yml's to decide : only the highest version takes each, so a patch of an
+# older line never moves latest back. Then a pull request against the line turns the changelog's
+# Unreleased section into the version's entry, with auto-merge on : once its CI is green it
+# merges, and release.yml creates the release <version> on that commit.
 #
 # The pull request is opened with a token of the ansibleforms-release GitHub App rather than
 # GITHUB_TOKEN, because a pull request opened with GITHUB_TOKEN starts no workflows and would
@@ -39,10 +50,15 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      base: ${{ steps.v.outputs.base }}
     steps:
-      - name: Read and check it
+      # The line is worked out here, before anything is built : the newest version in the
+      # changelog on main says which major main follows, and the release's major picks main
+      # or a release/<major>.x branch
+      - name: Read and check it, and work out its line
         id: v
         env:
+          GH_TOKEN: ${{ github.token }}
           RAW: ${{ github.event.client_payload.tag || inputs.version }}
         run: |
           set -euo pipefail
@@ -53,12 +69,32 @@ jobs:
           if ! git ls-remote --exit-code --tags "https://github.com/ansibleforms/ansibleforms.git" "refs/tags/$version" >/dev/null; then
             echo "::error::AnsibleForms has no release tag $version."; exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Following AnsibleForms $version"
+          major="${version%%.*}"
+          current="$(gh api "repos/${GITHUB_REPOSITORY}/contents/CHANGELOG.md" \
+            -H 'Accept: application/vnd.github.raw' \
+            | awk -F'[ .]' '!m && /^## [0-9]+\.[0-9]+\.[0-9]+$/ {m=$2} END {print m}')"
+          base=""
+          if [ -z "$current" ] || [ "$major" -ge "$current" ]; then
+            base=main
+          elif gh api "repos/${GITHUB_REPOSITORY}/branches/release/${major}.x" >/dev/null 2>&1; then
+            base="release/${major}.x"
+          fi
+          {
+            echo "version=$version"
+            echo "major=$major"
+            echo "base=$base"
+          } >> "$GITHUB_OUTPUT"
+          if [ -z "$base" ]; then
+            echo "::notice::No line of this repository follows AnsibleForms ${major} any more, nothing to publish."
+          else
+            echo "Following AnsibleForms $version on $base (major on main: ${current:-none})"
+          fi
 
+  # built from the line's own Dockerfiles, requirements and collections
   publish:
     name: Publish
     needs: version
+    if: needs.version.outputs.base != ''
     permissions:
       contents: read
       packages: write
@@ -66,18 +102,21 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
       ref: ${{ needs.version.outputs.version }}
+      rte_ref: ${{ needs.version.outputs.base }}
       channel: release
     secrets: inherit
 
   follow:
-    name: Open the release pull request
+    name: Open the version bump
     needs: [version, publish]
     runs-on: ubuntu-latest
     steps:
       # the workflow's own token (read only here) is not kept in git's config : the push below
-      # signs in with the App's token, which git would otherwise never send (a 403)
+      # signs in with the App's token, which git would otherwise never send (a 403). The line
+      # is checked out, so its own changelog is the one moved
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.version.outputs.base }}
           persist-credentials: false
 
       - uses: actions/create-github-app-token@v3
@@ -90,10 +129,11 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           VERSION: ${{ needs.version.outputs.version }}
+          BASE: ${{ needs.version.outputs.base }}
         run: |
           set -euo pipefail
           if grep -qx "## ${VERSION}" CHANGELOG.md; then
-            echo "The changelog has an entry for $VERSION already, nothing to do."; exit 0
+            echo "The changelog on $BASE has an entry for $VERSION already, nothing to do."; exit 0
           fi
           python3 - <<'PY'
           import os, re
@@ -111,5 +151,5 @@ jobs:
           git checkout -b "$branch"
           git commit -am "chore: release ${VERSION}"
           git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
-          url="$(gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$branch" --title "chore: release ${VERSION}" --body "Follows [AnsibleForms ${VERSION}](https://github.com/ansibleforms/ansibleforms/releases/tag/${VERSION}): its RTE images are published already, and this repository is released at the same version once this is merged and CI is green.")"
+          url="$(gh pr create -R "$GITHUB_REPOSITORY" --base "$BASE" --head "$branch" --title "chore: release ${VERSION}" --body "Follows [AnsibleForms ${VERSION}](https://github.com/ansibleforms/ansibleforms/releases/tag/${VERSION}) on ${BASE}: its RTE images are published already, and this repository is released at the same version once this is merged and CI is green.")"
           gh pr merge "$url" --squash --auto
