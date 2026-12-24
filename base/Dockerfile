@@ -10,6 +10,10 @@
 #     └ ansibleforms-rte-core      + python, ansible-core and the essentials (rte-core)
 #         └ ansibleforms-rte-full   + the ansible package, collections and libraries (rte-full)
 #
+# the jq the server's code runs (lib/jq.js) : node-jq brings one of its own, whose version only
+# moves with node-jq's. From jq's own image, pinned here, so Dependabot proposes its new versions
+FROM ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486 AS jq
+
 # Debian trixie, the current stable ; the python of the RTE layers comes from rte-core
 # (3.15, through uv). Pinned by digest, under tags with the full version : Dependabot takes a
 # closed pull request as the answer for its tag, and would stop proposing pins for a moving one.
@@ -23,6 +27,8 @@ WORKDIR /app/server
 COPY --from=app server/package*.json ./
 RUN npm ci --omit=dev
 COPY --from=app server .
+# over node-jq's own, before the final image copies the folder : the old one stays in no layer
+COPY --from=jq /jq ./node_modules/node-jq/bin/jq
 # the build the server reports (/api/v2/version, the health page) ; an empty version : package.json's
 RUN printf '{"version": "%s", "gitSha": "%s", "dirty": false, "buildTime": "%s"}\n' "$VERSION" "$GIT_SHA" "$BUILD_TIME" > build-info.json
 # no web interface in an RTE
