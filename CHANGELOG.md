@@ -5,6 +5,10 @@ The changes made to the images between two releases wait under Unreleased and go
 
 ## Unreleased
 
+## 7.13.0
+
+The RTE images of [AnsibleForms 7.13.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.13.0).
+
 ### Changed
 
 - Python 3.15.3 instead of 3.14.8: python packages added in an image of your own must support 3.15.
