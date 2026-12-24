@@ -15,6 +15,8 @@ version: 2
 # What it cannot propose, as nothing pins it : the collections (full/collections.yml, Ansible
 # Galaxy is not one of its ecosystems), the Debian packages, and the packages the python ones
 # bring. Every build installs their newest version, and refresh.yml builds every Monday.
+#
+# Every entry is checked every day at 05:00 UTC, weekends included (`daily` leaves them out).
 
 updates:
   # Moves the versions and digest pins : node and debian in rte-base, uv and python in rte-core,
@@ -26,7 +28,8 @@ updates:
       - /core
       - /full
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: '0 5 * * *'
     commit-message:
       prefix: build
       include: scope
@@ -36,7 +39,8 @@ updates:
     open-pull-requests-limit: 100
     directory: /full/ytt
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: '0 5 * * *'
     commit-message:
       prefix: build
       include: scope
@@ -46,7 +50,8 @@ updates:
     open-pull-requests-limit: 100
     directory: /.github/registry
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: '0 5 * * *'
     commit-message:
       prefix: ci
 
@@ -58,7 +63,8 @@ updates:
       - /core
       - /full
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: '0 5 * * *'
     commit-message:
       prefix: build
       include: scope
@@ -71,6 +77,7 @@ updates:
     open-pull-requests-limit: 100
     directory: /
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: '0 5 * * *'
     commit-message:
       prefix: ci
