@@ -32,14 +32,12 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    # a registry for this job only : the layers build on one another through it
-    services:
-      registry:
-        image: registry:2
-        ports:
-          - 5000:5000
     steps:
       - uses: actions/checkout@v7
+
+      # a registry for this job only : the layers build on one another through it
+      - name: A registry
+        run: docker compose -f .github/registry/compose.yml up -d
 
       - name: The app
         uses: actions/checkout@v7
@@ -162,7 +160,7 @@ jobs:
           uv_app="$(sed -nE 's/^export const UV_IMAGE = "(.*)";$/\1/p' "$js")"
           uv_here="$(sed -nE 's/^FROM (ghcr\.io\/astral-sh\/uv:[^ ]+) AS uv$/\1/p' core/Dockerfile)"
           py_app="$(sed -nE 's/^export const CORE_PYTHON = "(.*)";$/\1/p' "$js")"
-          py_here="$(sed -nE 's/^ARG PYTHON_VERSION=([0-9]+\.[0-9]+).*$/\1/p' core/Dockerfile)"
+          py_here="$(sed -nE 's/^FROM python:([0-9]+\.[0-9]+)\..* AS python$/\1/p' core/Dockerfile)"
           echo "uv : app $uv_app, rte-core $uv_here"
           echo "python : app $py_app, rte-core $py_here"
           [ -n "$uv_app" ] && [ -n "$py_app" ] || { echo "::error::UV_IMAGE or CORE_PYTHON not found in $js"; exit 1; }

@@ -21,6 +21,8 @@ Each image has a folder of its own, and each one builds FROM the one before it.
 | `base/` | `ansibleforms-rte-base`: node and the AnsibleForms server as an RTE, built from the app's `server/` |
 | `core/` | `ansibleforms-rte-core`: python, ansible-core and `requirements.txt` on the base, with the app's `ansible.cfg` |
 | `full/` | `ansibleforms-rte-full`: the ansible package, `collections.yml` and `requirements.txt` on the core |
+| `full/ytt/` | The Go module rte-full builds ytt from |
+| `.github/registry/` | The registry CI builds the three layers through |
 | `.github/workflows/` | CI, the publish, the release that follows the app, its release candidates and the weekly refresh |
 
 ---

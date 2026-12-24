@@ -13,9 +13,11 @@
 ARG BASE_IMAGE=ghcr.io/ansibleforms/ansibleforms-rte-base:7
 
 # uv brings the python : debian trixie packages 3.13 only, and ansible-core 2.22 runs on 3.15.
-# A standalone CPython build (python-build-standalone), pinned like the rest ; Dependabot moves
-# the uv pin, PYTHON_VERSION moves by hand.
+# A standalone CPython build (python-build-standalone), pinned like the rest.
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
+# only says which python uv installs : nothing of this image goes into ours. As an image it is a
+# version Dependabot proposes, which it does not for an ARG. The app's release.yml reads the tag too
+FROM python:3.15.3-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS python
 
 FROM ${BASE_IMAGE}
 
@@ -27,11 +29,13 @@ LABEL org.opencontainers.image.title="AnsibleForms RTE (core)" \
       org.opencontainers.image.description="Runtime environment that runs Ansible playbooks for AnsibleForms : python, ansible-core and the essentials" \
       org.opencontainers.image.version="${VERSION}"
 
-ARG PYTHON_VERSION=3.15.3
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
-    uv python install "$PYTHON_VERSION" \
- && uv venv --seed --python "$PYTHON_VERSION" /venv \
+    --mount=from=python,source=/usr/local/include,target=/tmp/python \
+    version="$(sed -n 's/^#define PY_VERSION *"\(.*\)".*/\1/p' /tmp/python/python3.*/patchlevel.h)" \
+ && test -n "$version" \
+ && uv python install "$version" \
+ && uv venv --seed --python "$version" /venv \
  && chmod -R a+rX /opt/python /venv
 ENV PATH="/venv/bin:$PATH"
 

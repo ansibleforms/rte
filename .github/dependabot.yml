@@ -11,10 +11,14 @@ version: 2
 # Every pull request title here must pass the PR / Title check (Conventional Commits), so
 # each entry sets a commit-message prefix : build for what ships in the images, ci for the
 # workflow actions.
+#
+# What it cannot propose, as nothing pins it : the collections (full/collections.yml, Ansible
+# Galaxy is not one of its ecosystems), the Debian packages, and the packages the python ones
+# bring. Every build installs their newest version, and refresh.yml builds every Monday.
 
 updates:
-  # Moves the digest pins : node and debian in rte-base, and the uv image rte-core takes
-  # its python from. rte-core and rte-full otherwise build FROM our own layers (BASE_IMAGE).
+  # Moves the versions and digest pins : node and debian in rte-base, uv and python in rte-core,
+  # the go that builds ytt in rte-full. They otherwise build FROM our own layers (BASE_IMAGE).
   - package-ecosystem: docker
     open-pull-requests-limit: 100
     directories:
@@ -26,6 +30,25 @@ updates:
     commit-message:
       prefix: build
       include: scope
+
+  # ytt, built from its module in rte-full
+  - package-ecosystem: gomod
+    open-pull-requests-limit: 100
+    directory: /full/ytt
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+
+  # The registry CI builds through
+  - package-ecosystem: docker-compose
+    open-pull-requests-limit: 100
+    directory: /.github/registry
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
 
   # The python packages of the images (rte-core for ansibleforms-rte-core, rte-full for
   # ansibleforms-rte-full) : pinned, so an image changes only with a commit here
