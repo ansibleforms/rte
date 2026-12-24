@@ -14,7 +14,7 @@ version: 2
 #
 # What it cannot propose, as nothing pins it : the collections (full/collections.yml, Ansible
 # Galaxy is not one of its ecosystems), the Debian packages, and the packages the python ones
-# bring. Every build installs their newest version, and refresh.yml builds every Monday.
+# bring. Every build installs their newest version, and refresh.yml builds every day.
 #
 # Every entry is checked every day at 05:00 UTC, weekends included (`daily` leaves them out).
 

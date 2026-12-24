@@ -1,6 +1,6 @@
 name: Refresh images
 
-# Rebuilds the images of the latest AnsibleForms release every week and pushes them again under
+# Rebuilds the images of the latest AnsibleForms release every day and pushes them again under
 # their own tags (x.y.z, x.y, x and latest). A release's images are otherwise frozen on the day
 # they were published : this gives them Debian's security fixes (the Dockerfiles run apt-get
 # upgrade) and gives ansibleforms-rte-full the newest collections, between releases.
@@ -17,8 +17,8 @@ name: Refresh images
 
 on:
   schedule:
-    # Mondays 05:23 UTC, as the app's controller image is refreshed
-    - cron: '23 5 * * 1'
+    # every day at 05:23 UTC, as the app's controller image is refreshed
+    - cron: '23 5 * * *'
   workflow_dispatch:
 
 permissions:

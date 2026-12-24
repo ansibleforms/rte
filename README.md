@@ -24,7 +24,7 @@ docker pull ghcr.io/ansibleforms/ansibleforms-rte-full:7
 - **Three layers:** each image builds on the one before, so your own RTE starts from the layer it needs
 - **Follows the app:** built from the AnsibleForms server of each release, tagged x.y.z, x.y, x and latest
 - **Two architectures:** linux/amd64 and linux/arm64 under every tag
-- **Refreshed every week:** the latest release is rebuilt for Debian's security fixes and newer collections
+- **Refreshed every day:** the latest release is rebuilt for Debian's security fixes and newer collections
 - **Release candidates:** an app pull request's test images get RTE images of the same candidate
 - **Pinned:** base images by digest and python packages by version, moved by Dependabot
 - **Never root:** the RTE and its playbooks run as `node` (uid 1000)

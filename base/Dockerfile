@@ -53,7 +53,7 @@ COPY --from=builder /usr/local/bin/node /usr/local/bin/node
 
 # libatomic1 and libstdc++6 for node itself ; tini as PID 1 : it hands SIGTERM to node and reaps the ansible workers a playbook leaves
 # behind ; git and ssh for playbooks that clone or reach hosts, sshpass for password logins.
-# upgrade : the pinned base is as old as its pin, and the weekly refresh (refresh.yml)
+# upgrade : the pinned base is as old as its pin, and the daily refresh (refresh.yml)
 # rebuilds a release to pick up Debian's security fixes
 RUN apt-get update \
  && apt-get upgrade -y \

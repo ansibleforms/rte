@@ -3,7 +3,7 @@ name: Publish
 # Builds and pushes the three RTE images, all with the same tags : ansibleforms-rte-base,
 # ansibleforms-rte-core and ansibleforms-rte-full (rte-*/), from one commit of the app, checked
 # out into app/ as the second build context (CONTRIBUTING.md). Called by app-release.yml for
-# a release, by app-rc.yml for a release candidate and by refresh.yml every week. "Run
+# a release, by app-rc.yml for a release candidate and by refresh.yml every day. "Run
 # workflow" publishes by hand, for when a push failed half way. The tags are the app's, and
 # the list in installation.md (Image tags) of ansibleforms/website :
 #   release 6.5.3     -> 6.5.3, 6.5, 6 and latest - each only while it is the highest of
@@ -22,8 +22,8 @@ name: Publish
 #
 # Which moving tags (latest, x, x.y) a version gets is decided in merge, right before they are
 # written, from the app's release tags as they are then : not in prepare, an hour of builds
-# earlier. A weekly refresh of 7.6.0 that is still building when 7.6.1 is released would
-# otherwise point latest, 7 and 7.6 back to 7.6.0 when it finishes, until the next week.
+# earlier. A daily refresh of 7.6.0 that is still building when 7.6.1 is released would
+# otherwise point latest, 7 and 7.6 back to 7.6.0 when it finishes, until the next day.
 #
 # Pushing to the ansibleforms-rte-* packages takes their Actions access : each package's
 # settings give this repository the Write role.
@@ -48,7 +48,7 @@ on:
         type: string
         required: true
       refresh:
-        description: 'A weekly rebuild of a published release (refresh.yml) : no layer cache, latest-rc left alone'
+        description: 'A daily rebuild of a published release (refresh.yml) : no layer cache, latest-rc left alone'
         type: boolean
         default: false
   workflow_dispatch:
