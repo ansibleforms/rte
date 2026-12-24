@@ -19,9 +19,9 @@ LABEL org.opencontainers.image.title="AnsibleForms RTE (full)" \
       org.opencontainers.image.version="${VERSION}"
 
 # ytt and the mariadb client were in the 6.5 image too : playbooks may call them
-ARG YTT_VERSION=0.55.3
-ARG YTT_SHA256_AMD64=15751b45a819edbf22b3d3eadb5fa9a5a2599128d921660a874bd39c47bb41e1
-ARG YTT_SHA256_ARM64=fed073d52b780a88ce506e68c44f33cedede2dad3d5f4fbe07a2833e45d996ed
+ARG YTT_VERSION=0.56.0
+ARG YTT_SHA256_AMD64=b6dd3ed8774c98e17f0e6d5d50486ab796b455d4068cc2dde761e78694303300
+ARG YTT_SHA256_ARM64=291f93782a09e18157ba43e17476c2644477fae0e81277452a25ff545f47fbb1
 # set by the builder from the target platform (docker buildx, podman) : no default here, a
 # default would be kept over that value and an arm64 image would get the amd64 binary
 ARG TARGETARCH

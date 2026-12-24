@@ -9,7 +9,7 @@ Each one is published on `ghcr.io/ansibleforms` with every AnsibleForms release,
 
 | Image | What it holds |
 |---|---|
-| `ansibleforms-rte-base` | Node.js, the RTE server, git and ssh |
+| `ansibleforms-rte-base` | Node.js (without npm), the RTE server, git and ssh |
 | `ansibleforms-rte-core` | base + python and ansible-core: to build on |
 | `ansibleforms-rte-full` | core + common collections: ready to run |
 

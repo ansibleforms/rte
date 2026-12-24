@@ -1,5 +1,5 @@
 # The AnsibleForms RTE, layer 2 of 3 - the one to build on : the base
-# (rte-base) + python 3.14, ansible-core and the few libraries most playbooks expect
+# (rte-base) + python 3.15, ansible-core and the few libraries most playbooks expect
 # (requirements.txt, beside this file). No collections : add the ones your playbooks use.
 #
 #   FROM ghcr.io/ansibleforms/ansibleforms-rte-core:7
@@ -12,7 +12,7 @@
 # BASE_IMAGE : CI passes the base it built in the same run, by digest (ci.yml, publish.yml).
 ARG BASE_IMAGE=ghcr.io/ansibleforms/ansibleforms-rte-base:7
 
-# uv brings the python : debian trixie packages 3.13 only, and ansible-core 2.21 runs on 3.14.
+# uv brings the python : debian trixie packages 3.13 only, and ansible-core 2.22 runs on 3.15.
 # A standalone CPython build (python-build-standalone), pinned like the rest ; Dependabot moves
 # the uv pin, PYTHON_VERSION moves by hand.
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
@@ -27,7 +27,7 @@ LABEL org.opencontainers.image.title="AnsibleForms RTE (core)" \
       org.opencontainers.image.description="Runtime environment that runs Ansible playbooks for AnsibleForms : python, ansible-core and the essentials" \
       org.opencontainers.image.version="${VERSION}"
 
-ARG PYTHON_VERSION=3.14.8
+ARG PYTHON_VERSION=3.15.3
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     uv python install "$PYTHON_VERSION" \
