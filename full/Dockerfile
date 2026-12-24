@@ -8,6 +8,18 @@
 #
 # BASE_IMAGE : CI passes the RTE it built in the same run, by digest (ci.yml, publish.yml).
 ARG BASE_IMAGE=ghcr.io/ansibleforms/ansibleforms-rte-core:7
+
+# ytt built from its module (ytt/go.mod) : Dependabot moves its version there and the go it is
+# built with here, which it does not for a downloaded binary. The version is set as ytt's own
+# release does : a template may ask for a minimum one
+FROM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS ytt
+WORKDIR /src
+COPY full/ytt/go.mod full/ytt/go.sum ./
+RUN version="$(go list -m -f '{{.Version}}' carvel.dev/ytt)" \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X carvel.dev/ytt/pkg/version.Version=${version#v}" \
+      -o /ytt carvel.dev/ytt/cmd/ytt \
+ && /ytt version
+
 FROM ${BASE_IMAGE}
 
 # the core runs as node : root for the installs, node again at the end
@@ -19,23 +31,10 @@ LABEL org.opencontainers.image.title="AnsibleForms RTE (full)" \
       org.opencontainers.image.version="${VERSION}"
 
 # ytt and the mariadb client were in the 6.5 image too : playbooks may call them
-ARG YTT_VERSION=0.56.0
-ARG YTT_SHA256_AMD64=b6dd3ed8774c98e17f0e6d5d50486ab796b455d4068cc2dde761e78694303300
-ARG YTT_SHA256_ARM64=291f93782a09e18157ba43e17476c2644477fae0e81277452a25ff545f47fbb1
-# set by the builder from the target platform (docker buildx, podman) : no default here, a
-# default would be kept over that value and an arm64 image would get the amd64 binary
-ARG TARGETARCH
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libxslt1.1 curl wget vim sudo tzdata mariadb-client \
- && rm -rf /var/lib/apt/lists/* \
- && case "$TARGETARCH" in \
-      amd64) sum="$YTT_SHA256_AMD64" ;; \
-      arm64) sum="$YTT_SHA256_ARM64" ;; \
-      *) echo "no ytt for $TARGETARCH" >&2; exit 1 ;; \
-    esac \
- && curl -fsSL -o /usr/local/bin/ytt "https://github.com/carvel-dev/ytt/releases/download/v${YTT_VERSION}/ytt-linux-${TARGETARCH}" \
- && echo "$sum  /usr/local/bin/ytt" | sha256sum -c - \
- && chmod +x /usr/local/bin/ytt
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=ytt /ytt /usr/local/bin/ytt
 
 COPY full/requirements.txt /tmp/full-requirements.txt
 COPY full/collections.yml /tmp/full-collections.yml
