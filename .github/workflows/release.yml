@@ -4,7 +4,7 @@ name: Release
 # push to main or to a release/<major>.x line and when that version has no release yet : the
 # commit Follow app release merged. The images of that version are published already
 # (app-release.yml) : this records which Dockerfiles, requirements and collections they were
-# built from, and the weekly refresh rebuilds a release from that tag. A change merged between
+# built from, and the daily refresh rebuilds a release from that tag. A change merged between
 # two app releases waits under Unreleased and goes out with the next one.
 #
 # A release line releases the versions of an older major from the branch CI ran on, its own

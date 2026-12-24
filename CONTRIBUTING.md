@@ -23,7 +23,7 @@ Each image has a folder of its own, and each one builds FROM the one before it.
 | `full/` | `ansibleforms-rte-full`: the ansible package, `collections.yml` and `requirements.txt` on the core |
 | `full/ytt/` | The Go module rte-full builds ytt from |
 | `.github/registry/` | The registry CI builds the three layers through |
-| `.github/workflows/` | CI, the publish, the release that follows the app, its release candidates and the weekly refresh |
+| `.github/workflows/` | CI, the publish, the release that follows the app, its release candidates and the daily refresh |
 
 ---
 
@@ -61,7 +61,7 @@ The images are published to `ghcr.io/ansibleforms` by these workflows, never by 
 |---|---|---|
 | Follow app release | the app's release dispatches `app-release`, or by hand with a version | the release's images (x.y.z, x.y, x, latest), then this repository's release of that version |
 | Release candidate | the app's Release candidate dispatches `app-rc` with its version and commit | `x.y.z-rc.n.m` and `latest-rc` |
-| Refresh images | every Monday, or by hand | the highest release again, under its own tags, for Debian's security fixes and newer collections |
+| Refresh images | every day, or by hand | the highest release again, under its own tags, for Debian's security fixes and newer collections |
 | Publish | called by the three above, or by hand | the three images of one app commit, by digest per architecture, then their tags |
 
 A moving tag (x.y, x, latest) goes only to the highest final release of the app at the moment it is written.
