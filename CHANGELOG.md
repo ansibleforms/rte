@@ -5,6 +5,19 @@ The changes made to the images between two releases wait under Unreleased and go
 
 ## Unreleased
 
+### Changed
+
+- Python 3.15.3 instead of 3.14.8: python packages added in an image of your own must support 3.15.
+- ytt 0.56.0, boto3 and botocore 1.45.8 in `ansibleforms-rte-full`.
+
+### Removed
+
+- npm: no RTE used it, and scanners reported its modules. An image of your own that needs npm installs it.
+
+### Security
+
+- Node.js 26.15.1, and python, ytt and sudo with their latest security fixes.
+
 ## 7.12.0
 
 The RTE images of [AnsibleForms 7.12.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.12.0).
