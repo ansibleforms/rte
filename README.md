@@ -39,13 +39,20 @@ The images are layers that build on each other, and a job runs in the image its 
 - **Published with the controller:** each controller release publishes them under its tags
 - **Your own image:** build on rte-core or rte-full, or define one in the Designer and build it there
 
-## Documentation
+## The AnsibleForms ecosystem
 
-| Where | What |
-|---|---|
-| [Build your own RTE](https://ansibleforms.com/rte/images.html#build-your-own-rte) | Building an RTE of your own on these images, or in the Designer |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | How the images are built, tested and published |
-| [RTE images on ansibleforms.com](https://ansibleforms.com/en/rte/images.html) | The images, their tags and the RTE contract |
+The repositories that make up AnsibleForms:
+
+| Repository | Description |
+| ---------- | ----------- |
+| [controller](https://github.com/ansibleforms/ansibleforms) | The Controller: self-service forms, Designer, REST API and jobs |
+| [installer](https://github.com/ansibleforms/installer) | Installs or upgrades a Controller, Runner or Builder in one command |
+| [docker](https://github.com/ansibleforms/docker) | Docker Compose setup for the Controller, with MySQL and samples |
+| [helm-charts](https://github.com/ansibleforms/helm-charts) | Helm chart for the Controller and its database on Kubernetes |
+| [runner](https://github.com/ansibleforms/runner) | The Runner: runs the Controller's playbooks and workflows in containers |
+| [builder](https://github.com/ansibleforms/builder) | The Builder: builds the Ansible execution environments |
+| [rte](https://github.com/ansibleforms/rte) | Ready-made Ansible execution environments (RTE): base, core and full |
+| [website](https://github.com/ansibleforms/website) | Source of the documentation at ansibleforms.com |
 
 ## Contributing
 

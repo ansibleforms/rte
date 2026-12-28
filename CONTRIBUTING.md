@@ -41,7 +41,7 @@ docker run --rm --entrypoint ansible rte-full:dev --version
 ```
 
 CI does the same on amd64 and arm64 against the app's `main`, runs a playbook on rte-core and rte-full, and checks rte-full's
-collections and libraries.
+collections and libraries. A pull request that changes only Markdown files (`*.md`) skips the builds, as no image holds any of them.
 
 ---
 
