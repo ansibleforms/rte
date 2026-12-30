@@ -46,9 +46,10 @@ updates:
       include: scope
 
   # The registry CI builds through
+  # (outside .github/ : GitHub refuses the pull requests that change a compose file in there)
   - package-ecosystem: docker-compose
     open-pull-requests-limit: 100
-    directory: /.github/registry
+    directory: /ci
     schedule:
       interval: cron
       cronjob: '0 5 * * *'
