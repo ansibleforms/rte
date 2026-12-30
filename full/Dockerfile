@@ -50,10 +50,11 @@ RUN --mount=from=previous,source=/usr/share/ansible/collections,target=/tmp/prev
       || { echo "WARNING: Ansible Galaxy failed, the collections of the last image published are used" \
            && mkdir -p /usr/share/ansible/collections \
            && cp -a /tmp/previous/. /usr/share/ansible/collections/ ; } ; } \
+ && ansible-galaxy collection list > /tmp/installed \
  && for name in $(sed -n 's/^ *- name: *//p' /tmp/full-collections.yml); do \
-      ansible-galaxy collection list "$name" >/dev/null || exit 1 ; \
+      grep -q "^$name " /tmp/installed || { echo "ERROR: no collection $name" ; exit 1 ; } ; \
     done \
- && rm /tmp/full-requirements.txt /tmp/full-collections.yml
+ && rm /tmp/full-requirements.txt /tmp/full-collections.yml /tmp/installed
 
 # what was installed belongs to node, and its home (ansible-galaxy, run as root here, wrote
 # ~/.ansible) : the maintenance forms (pip, ansible-galaxy) and a layer
