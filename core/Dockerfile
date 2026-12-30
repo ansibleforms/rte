@@ -38,6 +38,9 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
  && uv venv --seed --python "$version" /venv \
  && chmod -R a+rX /opt/python /venv
 ENV PATH="/venv/bin:$PATH"
+# ansible-core imports the DSA keys cryptography 51 deprecates, and every command warned of it.
+# Only that message is hidden. To remove once ansible-core no longer warns (ansible/ansible#88014)
+ENV PYTHONWARNINGS="ignore:DSA is deprecated"
 
 COPY core/requirements.txt /tmp/rte-requirements.txt
 RUN pip install --no-cache-dir -r /tmp/rte-requirements.txt && rm /tmp/rte-requirements.txt
