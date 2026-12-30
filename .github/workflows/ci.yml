@@ -74,7 +74,7 @@ jobs:
 
       # a registry for this job only : the layers build on one another through it
       - name: A registry
-        run: docker compose -f .github/registry/compose.yml up -d
+        run: docker compose -f ci/compose.yml up -d
 
       - name: The app
         uses: actions/checkout@v7
