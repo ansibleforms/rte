@@ -8,6 +8,7 @@
 #
 # BASE_IMAGE : CI passes the RTE it built in the same run, by digest (ci.yml, publish.yml).
 ARG BASE_IMAGE=ghcr.io/ansibleforms/ansibleforms-rte-core:7
+ARG PREVIOUS_IMAGE=ghcr.io/ansibleforms/ansibleforms-rte-full:7
 
 # ytt built from its module (ytt/go.mod) : Dependabot moves its version there and the go it is
 # built with here, which it does not for a downloaded binary. The version is set as ytt's own
@@ -19,6 +20,9 @@ RUN version="$(go list -m -f '{{.Version}}' carvel.dev/ytt)" \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X carvel.dev/ytt/pkg/version.Version=${version#v}" \
       -o /ytt carvel.dev/ytt/cmd/ytt \
  && /ytt version
+
+# the last image published : its collections stand in for Ansible Galaxy's when that is down
+FROM ${PREVIOUS_IMAGE} AS previous
 
 FROM ${BASE_IMAGE}
 
@@ -38,8 +42,17 @@ COPY --from=ytt /ytt /usr/local/bin/ytt
 
 COPY full/requirements.txt /tmp/full-requirements.txt
 COPY full/collections.yml /tmp/full-collections.yml
-RUN pip install --no-cache-dir -r /tmp/full-requirements.txt \
- && ansible-galaxy collection install -r /tmp/full-collections.yml -p /usr/share/ansible/collections \
+RUN pip install --no-cache-dir -r /tmp/full-requirements.txt
+# Galaxy down : the collections of the last image published. Every one of the file has to be there
+# in the end, so one added while Galaxy is down fails the build instead of being left out
+RUN --mount=from=previous,source=/usr/share/ansible/collections,target=/tmp/previous \
+    { ansible-galaxy collection install -r /tmp/full-collections.yml -p /usr/share/ansible/collections \
+      || { echo "WARNING: Ansible Galaxy failed, the collections of the last image published are used" \
+           && mkdir -p /usr/share/ansible/collections \
+           && cp -a /tmp/previous/. /usr/share/ansible/collections/ ; } ; } \
+ && for name in $(sed -n 's/^ *- name: *//p' /tmp/full-collections.yml); do \
+      ansible-galaxy collection list "$name" >/dev/null || exit 1 ; \
+    done \
  && rm /tmp/full-requirements.txt /tmp/full-collections.yml
 
 # what was installed belongs to node, and its home (ansible-galaxy, run as root here, wrote
